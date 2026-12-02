@@ -68,6 +68,11 @@
   font-size: 0.9rem;
 }
 
+.customers__points {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .customers__badge {
   display: inline-block;
   padding: 0.15rem 0.6rem;

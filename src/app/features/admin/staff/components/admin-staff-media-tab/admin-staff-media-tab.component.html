@@ -1,0 +1,135 @@
+<app-api-feedback severity="info" [message]="successMessage()" />
+
+<div class="staff-form-page__media">
+  <div class="staff-form-page__media-card">
+    <p class="staff-form-page__media-label">Foto de perfil</p>
+    <p class="staff-form-page__media-hint">Cualquier imagen. Máx. 10 MB. Si subes una nueva reemplaza la actual.</p>
+
+    <div class="staff-form-page__thumbnail-wrap">
+      @if (photo() || staff()?.photoUrl) {
+        <img [src]="photo()?.previewUrl ?? staff()!.photoUrl" alt="Foto del profesional" class="staff-form-page__thumbnail" />
+      }
+    </div>
+
+    @if (photo(); as chosen) {
+      <p class="staff-form-page__media-hint" role="status" data-testid="photo-chosen">Sin subir: {{ chosen.file.name }}</p>
+    }
+    <app-api-feedback severity="error" [message]="photoError()" />
+
+    <div class="staff-form-page__media-actions">
+      <button
+        class="staff-form-page__btn-upload"
+        data-testid="photo-choose"
+        type="button"
+        [disabled]="isBusy()"
+        (click)="photoInput.click()"
+      >
+        {{ photo() || staff()?.photoUrl ? 'Cambiar foto' : 'Elegir foto' }}
+      </button>
+      @if (photo()) {
+        <button
+          class="staff-form-page__btn-remove"
+          data-testid="photo-clear"
+          type="button"
+          [disabled]="isBusy()"
+          (click)="clear('photo')"
+        >
+          Quitar selección
+        </button>
+      } @else if (staff()?.photoUrl) {
+        <button
+          class="staff-form-page__btn-remove"
+          data-testid="photo-remove"
+          type="button"
+          [disabled]="isBusy()"
+          (click)="removePhoto()"
+        >
+          Eliminar foto
+        </button>
+      }
+    </div>
+    <input
+      #photoInput
+      type="file"
+      accept="image/*"
+      class="staff-form-page__file-hidden"
+      data-testid="photo-input"
+      (change)="onFileSelected('photo', $event)"
+    />
+  </div>
+
+  <div class="staff-form-page__media-card">
+    <p class="staff-form-page__media-label">QR de propinas</p>
+    <p class="staff-form-page__media-hint">Imagen o PDF. Máx. 10 MB. Si subes uno nuevo reemplaza el actual.</p>
+
+    <div class="staff-form-page__thumbnail-wrap">
+      @if (qr() || staff()?.tipsQrUrl) {
+        <app-media-preview
+          [url]="(qr()?.previewUrl ?? staff()!.tipsQrUrl)!"
+          [pdf]="qr()?.file?.type === 'application/pdf'"
+          documentLabel="Abrir el QR en PDF"
+        >
+          <img [src]="qr()?.previewUrl ?? staff()!.tipsQrUrl" alt="QR de propinas del profesional" class="staff-form-page__thumbnail" />
+        </app-media-preview>
+      }
+    </div>
+
+    @if (qr(); as chosen) {
+      <p class="staff-form-page__media-hint" role="status" data-testid="qr-chosen">Sin subir: {{ chosen.file.name }}</p>
+    }
+    <app-api-feedback severity="error" [message]="qrError()" />
+
+    <div class="staff-form-page__media-actions">
+      <button
+        class="staff-form-page__btn-upload"
+        data-testid="qr-choose"
+        type="button"
+        [disabled]="isBusy()"
+        (click)="qrInput.click()"
+      >
+        {{ qr() || staff()?.tipsQrUrl ? 'Cambiar QR' : 'Elegir QR' }}
+      </button>
+      @if (qr()) {
+        <button
+          class="staff-form-page__btn-remove"
+          data-testid="qr-clear"
+          type="button"
+          [disabled]="isBusy()"
+          (click)="clear('qr')"
+        >
+          Quitar selección
+        </button>
+      } @else if (staff()?.tipsQrUrl) {
+        <button
+          class="staff-form-page__btn-remove"
+          data-testid="qr-remove"
+          type="button"
+          [disabled]="isBusy()"
+          (click)="removeQr()"
+        >
+          Eliminar QR
+        </button>
+      }
+    </div>
+    <input
+      #qrInput
+      type="file"
+      accept="image/*,application/pdf"
+      class="staff-form-page__file-hidden"
+      data-testid="qr-input"
+      (change)="onFileSelected('qr', $event)"
+    />
+  </div>
+</div>
+
+<div class="staff-form-page__actions">
+  <button
+    class="staff-form-page__submit"
+    data-testid="save-staff-media"
+    type="button"
+    [disabled]="isBusy() || !hasChosenFiles()"
+    (click)="save()"
+  >
+    {{ isUploading() ? 'Subiendo...' : 'Guardar foto y QR' }}
+  </button>
+</div>
