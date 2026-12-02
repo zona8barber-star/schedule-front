@@ -1,6 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
 
 import {
@@ -12,7 +11,6 @@ import {
   UnavailablePeriod,
   UpdateUnavailablePeriodRequest,
 } from '../../../../../core/models/availability.models';
-import { AdminStaffApiService } from '../../../../../core/services/admin-staff-api.service';
 import { AdminStaffAvailabilityApiService } from '../../../../../core/services/admin-staff-availability-api.service';
 import { ConfirmModalService } from '../../../../../core/services/confirm-modal.service';
 import {
@@ -35,24 +33,21 @@ import {
   bogotaToday,
 } from '../../../../../core/utils/bogota-date.utils';
 import { ApiFeedbackComponent } from '../../../../../shared/components/api-feedback/api-feedback.component';
-import { NotFoundStateComponent } from '../../../../../shared/components/not-found-state/not-found-state.component';
-import { isGuid, isNotFoundError } from '../../../../../core/utils/route-id.utils';
 import { PageStateComponent } from '../../../../../shared/components/page-state/page-state.component';
 
 import { ModalDialogDirective } from '../../../../../shared/directives/modal-dialog.directive';
 
 import { SingleFlight } from '../../../../../core/utils/single-flight';
 
+/** Weekly schedule and absences of a professional: the «Horario» tab of their edition (ADR-0023). */
 @Component({
-  selector: 'app-admin-staff-availability-page',
-  imports: [ModalDialogDirective, ReactiveFormsModule, RouterLink, ApiFeedbackComponent, PageStateComponent, NotFoundStateComponent],
-  templateUrl: './admin-staff-availability-page.component.html',
+  selector: 'app-admin-staff-availability-section',
+  imports: [ModalDialogDirective, ReactiveFormsModule, ApiFeedbackComponent, PageStateComponent],
+  templateUrl: './admin-staff-availability-section.component.html',
   styleUrl: '../../../../../shared/styles/availability-page.scss',
 })
-export class AdminStaffAvailabilityPageComponent {
-  private readonly route = inject(ActivatedRoute);
+export class AdminStaffAvailabilitySectionComponent implements OnInit {
   private readonly adminStaffAvailabilityApiService = inject(AdminStaffAvailabilityApiService);
-  private readonly adminStaffApiService = inject(AdminStaffApiService);
   private readonly confirmModal = inject(ConfirmModalService);
   private readonly dateTimeFormatter = bogotaDateTimeFormat('es-AR', {
     dateStyle: 'medium',
@@ -60,11 +55,10 @@ export class AdminStaffAvailabilityPageComponent {
   });
 
   readonly dayOptions = STAFF_AVAILABILITY_DAYS;
-  readonly staffId = this.route.snapshot.paramMap.get('staffId') ?? '';
+  readonly staffId = input.required<string>();
 
   readonly activeTab = signal<'availability' | 'absences'>('availability');
   readonly showAbsenceModal = signal(false);
-  readonly staffName = signal<string | null>(null);
   readonly summary = signal<AvailabilitySummary | null>(null);
   readonly unavailablePeriods = signal<UnavailablePeriod[]>([]);
   readonly isLoading = signal(true);
@@ -75,8 +69,6 @@ export class AdminStaffAvailabilityPageComponent {
   readonly rulesSubmitted = signal(false);
   readonly absenceSubmitted = signal(false);
   readonly pageErrorMessage = signal<string | null>(null);
-  /** SONDA BUG-044: the professional of the link does not exist. */
-  readonly notFound = signal(false);
   readonly rulesErrorMessage = signal<string | null>(null);
   readonly rulesSuccessMessage = signal<string | null>(null);
   readonly absenceErrorMessage = signal<string | null>(null);
@@ -129,8 +121,16 @@ export class AdminStaffAvailabilityPageComponent {
     { validators: [absenceValidator()] },
   );
 
-  constructor() {
+  /** What the API has, in the shape that saving sends. */
+  private savedRules = '';
+
+  ngOnInit(): void {
     this.loadAvailability();
+  }
+
+  /** ADR-0023 T3: the weekly schedule differs from the saved one. Absences are saved in their own modal. */
+  hasUnsavedChanges(): boolean {
+    return this.summary() !== null && this.rulesFingerprint() !== this.savedRules;
   }
 
   get daysArray(): FormArray<DayRuleFormGroup> {
@@ -194,22 +194,9 @@ export class AdminStaffAvailabilityPageComponent {
     this.isSavingRules.set(true);
 
     try {
-      const request: AvailabilityRuleUpsertRequest[] = [];
-      for (const dayGroup of this.daysArray.controls) {
-        const { dayOfWeek, isActive, blocks } = dayGroup.getRawValue();
-        if (!isActive) continue;
-        for (const block of blocks) {
-          request.push({
-            dayOfWeek,
-            startTime: block.startTime,
-            endTime: block.endTime,
-            isActive: true,
-          });
-        }
-      }
-
+      const request = this.buildRulesRequest();
       const rules = await firstValueFrom(
-        this.adminStaffAvailabilityApiService.updateWeeklyRules(this.staffId, request),
+        this.adminStaffAvailabilityApiService.updateWeeklyRules(this.staffId(), request),
       );
 
       const currentSummary = this.summary();
@@ -302,14 +289,14 @@ export class AdminStaffAvailabilityPageComponent {
       if (editingId) {
         await firstValueFrom(
           this.adminStaffAvailabilityApiService.updateUnavailablePeriod(
-            this.staffId,
+            this.staffId(),
             editingId,
             request,
           ),
         );
       } else {
         await firstValueFrom(
-          this.adminStaffAvailabilityApiService.createUnavailablePeriod(this.staffId, request),
+          this.adminStaffAvailabilityApiService.createUnavailablePeriod(this.staffId(), request),
         );
       }
 
@@ -337,7 +324,7 @@ export class AdminStaffAvailabilityPageComponent {
 
     try {
       await firstValueFrom(
-        this.adminStaffAvailabilityApiService.deleteUnavailablePeriod(this.staffId, period.id),
+        this.adminStaffAvailabilityApiService.deleteUnavailablePeriod(this.staffId(), period.id),
       );
       await this.refreshUnavailablePeriods();
     } catch (error) {
@@ -371,49 +358,34 @@ export class AdminStaffAvailabilityPageComponent {
   }
 
   /**
-   * Loads the staff profile, availability summary, and unavailable periods
-   * together, updating state once all three requests have settled — not
+   * Loads the availability summary and the unavailable periods together,
+   * updating state once both requests have settled — not
    * fail-fast like the original `Promise.all` approach. Each source is wrapped
    * so a failure becomes a tagged `{ ok: false }` result instead of an RxJS
    * error, which means `forkJoin` never sees an error and so never
    * unsubscribes the still-in-flight siblings early. Failing fast would do
    * exactly that: cancel the other requests, and under
    * HttpClientTestingModule an unsubscribed mock request is marked
-   * "cancelled" and can no longer be flush()'d, breaking tests that flush all
-   * three regardless of which one errors first.
+   * "cancelled" and can no longer be flush()'d, breaking tests that flush both
+   * regardless of which one errors first.
    */
   private loadAvailability(): void {
     this.isLoading.set(true);
     this.pageErrorMessage.set(null);
-    this.notFound.set(false);
-
-    // SONDA BUG-044: an id that is not a GUID cannot exist; no request is sent.
-    if (!isGuid(this.staffId)) {
-      this.notFound.set(true);
-      this.isLoading.set(false);
-      return;
-    }
 
     forkJoin([
-      toSettledResult(this.adminStaffApiService.getById(this.staffId)),
-      toSettledResult(this.adminStaffAvailabilityApiService.getSummary(this.staffId)),
-      toSettledResult(this.adminStaffAvailabilityApiService.listUnavailablePeriods(this.staffId)),
-    ]).subscribe(([staffResult, summaryResult, periodsResult]) => {
-      const errorResult = [staffResult, summaryResult, periodsResult].find(
+      toSettledResult(this.adminStaffAvailabilityApiService.getSummary(this.staffId())),
+      toSettledResult(this.adminStaffAvailabilityApiService.listUnavailablePeriods(this.staffId())),
+    ]).subscribe(([summaryResult, periodsResult]) => {
+      const errorResult = [summaryResult, periodsResult].find(
         (r): r is { ok: false; error: unknown } => !r.ok,
       );
 
-      if (errorResult && isNotFoundError(errorResult.error)) {
-        this.notFound.set(true);
-        this.summary.set(null);
-        this.unavailablePeriods.set([]);
-      } else if (errorResult) {
+      if (errorResult) {
         this.pageErrorMessage.set(getApiErrorMessage(errorResult.error));
         this.summary.set(null);
         this.unavailablePeriods.set([]);
-      } else if (staffResult.ok && summaryResult.ok && periodsResult.ok) {
-        this.staffName.set(staffResult.value.displayName);
-
+      } else if (summaryResult.ok && periodsResult.ok) {
         const sorted = sortPeriods(periodsResult.value);
         const normalized: AvailabilitySummary = {
           ...summaryResult.value,
@@ -431,12 +403,31 @@ export class AdminStaffAvailabilityPageComponent {
   private async refreshUnavailablePeriods(): Promise<void> {
     const sorted = sortPeriods(
       await firstValueFrom(
-        this.adminStaffAvailabilityApiService.listUnavailablePeriods(this.staffId),
+        this.adminStaffAvailabilityApiService.listUnavailablePeriods(this.staffId()),
       ),
     );
     this.unavailablePeriods.set(sorted);
     const s = this.summary();
     if (s) this.summary.set({ ...s, unavailablePeriods: sorted });
+  }
+
+  private buildRulesRequest(): AvailabilityRuleUpsertRequest[] {
+    const request: AvailabilityRuleUpsertRequest[] = [];
+    for (const dayGroup of this.daysArray.controls) {
+      const { dayOfWeek, isActive, blocks } = dayGroup.getRawValue();
+      if (!isActive) continue;
+      for (const block of blocks) {
+        request.push({ dayOfWeek, startTime: block.startTime, endTime: block.endTime, isActive: true });
+      }
+    }
+    return request;
+  }
+
+  /** The API answers 09:00:00 and a time input writes 09:00: both are the same hour. */
+  private rulesFingerprint(): string {
+    return JSON.stringify(
+      this.buildRulesRequest().map((rule) => [rule.dayOfWeek, rule.startTime.slice(0, 5), rule.endTime.slice(0, 5)]),
+    );
   }
 
   private applySummaryToRules(summary: AvailabilitySummary): void {
@@ -478,6 +469,7 @@ export class AdminStaffAvailabilityPageComponent {
     }
 
     this.rulesSubmitted.set(false);
+    this.savedRules = this.rulesFingerprint();
   }
 }
 

@@ -9,7 +9,9 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { AuthUserResponse, PERMISSION_CODES, ROLE_NAMES } from '../../models/auth.models';
 import { NavigationService } from '../../navigation/navigation.service';
 import { AuthService } from '../../services/auth.service';
+import { ConfirmModalService } from '../../services/confirm-modal.service';
 import { ServiceRecordsPendingService } from '../../services/service-records-pending.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 import { AppShellComponent } from './app-shell.component';
 
 @Component({ template: '<p>página</p>' })
@@ -350,6 +352,32 @@ describe('AppShellComponent navigation', () => {
     element.querySelector<HTMLButtonElement>('.app-shell__user-dropdown-logout')!.click();
     await settle();
 
+    expect(auth.logout).toHaveBeenCalledTimes(1);
+  });
+
+  // ADR-0023 T3: asked before ending the session, when the changes could still be saved.
+  it('asks before signing out from a page with unsaved changes', async () => {
+    auth.currentUser.set(user([ROLE_NAMES.staff], [PERMISSION_CODES.billsOpen]));
+    await renderAt('/staff/profile');
+    const unsaved = TestBed.inject(UnsavedChangesService);
+    const editedPage = { unsavedChangesIn: () => 'Datos' };
+    unsaved.register(editedPage);
+    const modal = TestBed.inject(ConfirmModalService);
+
+    element.querySelector<HTMLButtonElement>('[data-testid="account-toggle"]')!.click();
+    await settle();
+    const signOut = async () => {
+      element.querySelector<HTMLButtonElement>('.app-shell__user-dropdown-logout')!.click();
+      await settle();
+    };
+    await signOut();
+    expect(modal.state()!.options.message).toBe('Tienes cambios sin guardar en «Datos». ¿Quieres salir sin guardar?');
+    modal._resolve(false);
+    await settle();
+    expect(auth.logout).not.toHaveBeenCalled();
+
+    unsaved.unregister(editedPage);
+    await signOut();
     expect(auth.logout).toHaveBeenCalledTimes(1);
   });
 

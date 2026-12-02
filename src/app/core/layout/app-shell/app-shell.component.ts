@@ -41,6 +41,7 @@ import { PublicBrandingStore } from '../../services/public-branding.store';
 import { ThemeService } from '../../services/theme.service';
 import { PushNotificationService } from '../../services/push-notification.service';
 import { ToastService } from '../../services/toast.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 import { TabHighlightStyle, computeTabHighlightStyle } from '../../utils/tab-highlight.utils';
 import { whatsAppUrl } from '../../utils/whatsapp-link.utils';
 
@@ -82,6 +83,7 @@ export class AppShellComponent {
 
   private readonly swUpdate = inject(SwUpdate);
   private readonly toastService = inject(ToastService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
   private readonly publicContentApiService = inject(PublicContentApiService);
   /** SONDA BUG-100: name and logo configured in «Marca», with the static ones as fallback. */
   readonly brandingStore = inject(PublicBrandingStore);
@@ -382,6 +384,11 @@ export class AppShellComponent {
   }
 
   async logout(): Promise<void> {
+    // ADR-0023: asked before ending the session; afterwards nothing could be saved.
+    if (!(await this.unsavedChanges.confirmLeave())) {
+      return;
+    }
+
     this.isSigningOut.set(true);
 
     try {

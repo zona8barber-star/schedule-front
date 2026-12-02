@@ -222,13 +222,15 @@
                 </button>
                 <a
                   class="staff-table__action-btn"
-                  [routerLink]="['/admin/staff', member.staffProfileId, 'availability']"
+                  [routerLink]="['/admin/staff', member.staffProfileId, 'edit']"
+                  [queryParams]="{ tab: 'horario' }"
                 >
                   Disponibilidad
                 </a>
                 <a
                   class="staff-table__action-btn"
                   [routerLink]="['/admin/staff', member.staffProfileId, 'edit']"
+                  [queryParams]="{ tab: 'foto' }"
                 >
                   Foto y QR
                 </a>

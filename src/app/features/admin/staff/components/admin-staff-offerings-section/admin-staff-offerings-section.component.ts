@@ -65,8 +65,16 @@ export class AdminStaffOfferingsSectionComponent implements OnInit {
   private categories: ServiceCategoryView[] = [];
   private generalServices: GeneralServiceView[] = [];
 
+  /** What the API has, in the shape that saving sends. */
+  private savedOfferings = JSON.stringify([]);
+
   ngOnInit(): void {
     void this.load();
+  }
+
+  /** ADR-0023 T3: marked services or their minutes differ from the saved ones. */
+  hasUnsavedChanges(): boolean {
+    return this.offeringsFingerprint() !== this.savedOfferings;
   }
 
   isDurationValid(row: OfferingRow): boolean {
@@ -196,6 +204,15 @@ export class AdminStaffOfferingsSectionComponent implements OnInit {
     const activeIds = new Set(active.map((service) => service.id));
     this.groups.set(groups);
     this.inactiveOfferings.set(view.offerings.filter((offering) => !activeIds.has(offering.generalServiceId)));
+    this.savedOfferings = this.offeringsFingerprint();
+  }
+
+  private offeringsFingerprint(): string {
+    return JSON.stringify(
+      this.groups().flatMap((group) =>
+        group.rows.filter((row) => row.checked).map((row) => [row.generalServiceId, row.durationMinutes]),
+      ),
+    );
   }
 
   private updateRow(generalServiceId: string, change: (row: OfferingRow) => OfferingRow): void {
