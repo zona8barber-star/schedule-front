@@ -201,12 +201,11 @@
               </td>
 
               <td class="staff-table__cell-actions">
-                <button
+                <a
                   class="staff-table__action-btn staff-table__action-btn--edit"
-                  type="button"
                   [attr.aria-label]="'Editar ' + member.displayName"
-                  [disabled]="togglingStaffId() === member.staffProfileId"
-                  (click)="openEdit(member.staffProfileId)"
+                  [routerLink]="['/admin/staff', member.staffProfileId, 'edit']"
+                  [queryParams]="{ tab: 'datos' }"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -219,7 +218,7 @@
                     />
                   </svg>
                   Editar
-                </button>
+                </a>
                 <a
                   class="staff-table__action-btn"
                   [routerLink]="['/admin/staff', member.staffProfileId, 'edit']"
@@ -260,9 +259,5 @@
 </section>
 
 @if (isModalOpen()) {
-  <app-admin-staff-form-modal
-    [staffId]="editingStaffId()"
-    (saved)="onSaved($event)"
-    (cancelled)="closeModal()"
-  />
+  <app-admin-staff-form-modal (saved)="onCreated($event)" (cancelled)="closeModal()" />
 }

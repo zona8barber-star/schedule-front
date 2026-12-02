@@ -189,7 +189,7 @@ describe('AdminStaffFormPageComponent (lote T)', () => {
     expect(find('app-admin-staff-offerings-section')).not.toBeNull();
   });
 
-  it('/admin/staff/:id/availability opens «Horario», and the list links straight to it', async () => {
+  it('/admin/staff/:id/availability opens «Horario», and the list links straight to each tab', async () => {
     await go(`/admin/staff/${id}/availability`);
     expect(router.url).toBe(`${editUrl}?tab=horario`);
     expect(find('#day-active-1')).not.toBeNull();
@@ -200,6 +200,7 @@ describe('AdminStaffFormPageComponent (lote T)', () => {
       link.getAttribute('href'),
     ]);
     expect(links).toEqual([
+      ['Editar', `${editUrl}?tab=datos`],
       ['Disponibilidad', `${editUrl}?tab=horario`],
       ['Foto y QR', `${editUrl}?tab=foto`],
     ]);

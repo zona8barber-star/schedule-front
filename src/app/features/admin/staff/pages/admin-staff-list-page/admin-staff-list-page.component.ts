@@ -34,7 +34,6 @@ export class AdminStaffListPageComponent implements OnInit {
   readonly staffMembers = signal<StaffListItem[]>([]);
 
   readonly isModalOpen = signal(false);
-  readonly editingStaffId = signal<string | null>(null);
   readonly togglingStaffId = signal<string | null>(null);
 
   readonly isActivating = signal(false);
@@ -53,18 +52,11 @@ export class AdminStaffListPageComponent implements OnInit {
   }
 
   openCreate(): void {
-    this.editingStaffId.set(null);
-    this.isModalOpen.set(true);
-  }
-
-  openEdit(staffId: string): void {
-    this.editingStaffId.set(staffId);
     this.isModalOpen.set(true);
   }
 
   closeModal(): void {
     this.isModalOpen.set(false);
-    this.editingStaffId.set(null);
     if (this.route.snapshot.queryParamMap.has('crear')) {
       void this.router.navigate([], {
         relativeTo: this.route,
@@ -75,18 +67,10 @@ export class AdminStaffListPageComponent implements OnInit {
     }
   }
 
-  onSaved(result: StaffResponse): void {
-    if (this.editingStaffId() === null) {
-      // ADR-0023 T1: without services nobody can book with the new professional, so that is the next step.
-      this.isModalOpen.set(false);
-      void this.router.navigate(['/admin/staff', result.staffProfileId, 'edit'], { queryParams: { tab: 'servicios' } });
-      return;
-    }
-
-    this.staffMembers.update((list) =>
-      list.map((m) => (m.staffProfileId === result.staffProfileId ? result : m)),
-    );
-    this.closeModal();
+  /** ADR-0023 T1: without services nobody can book with the new professional, so that is the next step. */
+  onCreated(created: StaffResponse): void {
+    this.isModalOpen.set(false);
+    void this.router.navigate(['/admin/staff', created.staffProfileId, 'edit'], { queryParams: { tab: 'servicios' } });
   }
 
   /**
