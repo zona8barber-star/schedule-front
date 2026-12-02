@@ -38,6 +38,7 @@ describe('AdminCustomerMergeModalComponent', () => {
     email: 'carlos@example.com',
     linkedAccount: null,
     createdAt: '2026-10-01T10:00:00Z',
+    availablePoints: 0,
   };
 
   const sourceItem: CustomerListItem = { ...targetItem, id: 'c-2', fullName: 'Carlos P.', email: 'p@example.com' };

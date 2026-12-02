@@ -16,6 +16,8 @@ export interface CustomerListItem {
   email: string;
   linkedAccount: CustomerLinkedAccountView | null;
   createdAt: string;
+  /** Same available points as the customer's wallet; null for a profile merged into another (ADR-0014, lote R). */
+  availablePoints: number | null;
 }
 
 export type CustomerEventType =

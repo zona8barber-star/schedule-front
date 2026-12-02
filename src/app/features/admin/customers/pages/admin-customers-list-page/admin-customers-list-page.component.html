@@ -42,6 +42,7 @@
             <th>Nombre</th>
             <th>Contacto</th>
             <th>Cuenta de la app</th>
+            <th>Puntos</th>
             <th>Creado</th>
             <th aria-label="Acciones"></th>
           </tr>
@@ -63,6 +64,7 @@
                   <span class="customers__badge">Sin cuenta</span>
                 }
               </td>
+              <td class="customers__points">{{ (customer.availablePoints | number) ?? '—' }}</td>
               <td>{{ customer.createdAt | date: 'mediumDate' }}</td>
               <td>
                 <a class="customers__action-btn" [routerLink]="['/admin/customers', customer.id]">Ver</a>
