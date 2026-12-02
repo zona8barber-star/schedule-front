@@ -5,7 +5,6 @@
 
 .staff-form-page__hero,
 .staff-form-page__panel,
-.staff-form-page__aside,
 .staff-form-page__state {
   padding: clamp(1.15rem, 2vw, 1.6rem);
   border: 1px solid var(--border-soft);
@@ -27,8 +26,7 @@
   color: var(--brand-primary);
 }
 
-.staff-form-page__hero-copy,
-.staff-form-page__aside {
+.staff-form-page__hero-copy {
   display: grid;
   gap: 0.75rem;
 }
@@ -55,11 +53,52 @@
   line-height: 1.6;
 }
 
-.staff-form-page__layout {
+/* ADR-0023: the four tabs fit on a phone; with a larger text size the row scrolls by itself. The active one is marked
+   by weight and underline too, never only by colour. */
+.staff-form-page__tabs {
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.staff-form-page__tab {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0.6rem clamp(0.55rem, 2.5vw, 1.25rem);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+  }
+}
+
+.staff-form-page__tab--active {
+  border-bottom-color: currentColor;
+  font-weight: 700;
+}
+
+@media (forced-colors: active) {
+  .staff-form-page__tab {
+    border-bottom-color: Canvas;
+  }
+
+  .staff-form-page__tab--active {
+    border-bottom-color: Highlight;
+  }
+}
+
+:host(.staff-form-page__tab-content) {
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 0.85fr);
-  align-items: start;
+  min-width: 0;
 }
 
 .staff-form-page__panel {
@@ -173,17 +212,6 @@ textarea:focus {
   opacity: 0.72;
 }
 
-.staff-form-page__aside {
-  background: linear-gradient(180deg, rgba(255, 250, 243, 0.92), rgba(239, 227, 208, 0.78));
-}
-
-.staff-form-page__aside ul {
-  margin: 0;
-  padding-left: 1.2rem;
-  display: grid;
-  gap: 0.65rem;
-}
-
 .staff-form-page__media {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -277,7 +305,6 @@ textarea:focus {
 }
 
 @media (max-width: 900px) {
-  .staff-form-page__layout,
   .staff-form-page__grid {
     grid-template-columns: 1fr;
   }

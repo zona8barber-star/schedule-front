@@ -50,31 +50,42 @@ describe('AdminStaffFormModalComponent', () => {
     httpMock.verify();
   });
 
-  it('preserves the existing bio, photo, and tips QR asset ids when saving unrelated field changes', async () => {
+  // ADR-0023 T4: the modal only creates; editing is the page with tabs.
+  it('creates the professional and emits it', async () => {
     await createFixture();
-    fixture.componentRef.setInput('staffId', staffId);
     fixture.detectChanges();
+    const saved: StaffResponse[] = [];
+    fixture.componentInstance.saved.subscribe((staff) => saved.push(staff));
 
-    const originalStaff = baseStaffView();
-    httpMock.expectOne(`${environment.defaultApiBaseUrl}/admin/staff/${staffId}`).flush(originalStaff);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    fixture.componentInstance.staffForm.controls.phoneNumber.setValue('999888777');
-
+    fixture.componentInstance.staffForm.setValue({
+      fullName: ' Juan Barbero ',
+      email: 'juan@example.com',
+      initialPassword: 'clave-segura-1',
+      displayName: 'Juan',
+      phoneNumber: '',
+      isActive: true,
+    });
     const submitPromise = fixture.componentInstance.submit();
-    await fixture.whenStable();
 
-    const req = httpMock.expectOne(`${environment.defaultApiBaseUrl}/admin/staff/${staffId}`);
-    expect(req.request.method).toBe('PUT');
-    expect(req.request.body.phoneNumber).toBe('999888777');
-    expect(req.request.body.bio).toBe(originalStaff.bio);
-    expect(req.request.body.photoMediaAssetId).toBe(originalStaff.photoMediaAssetId);
-    expect(req.request.body.tipsQrMediaAssetId).toBe(originalStaff.tipsQrMediaAssetId);
-    req.flush({ ...originalStaff, phoneNumber: '999888777' });
-
+    const req = httpMock.expectOne(`${environment.defaultApiBaseUrl}/admin/staff`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.fullName).toBe('Juan Barbero');
+    expect(req.request.body.phoneNumber).toBeNull();
+    req.flush(baseStaffView());
     await submitPromise;
-    await fixture.whenStable();
+
+    expect(saved.map((staff) => staff.staffProfileId)).toEqual([staffId]);
+  });
+
+  it('requires the initial password and sends nothing without it', async () => {
+    await createFixture();
     fixture.detectChanges();
+    fixture.componentInstance.staffForm.patchValue({ fullName: 'Juan Barbero', email: 'juan@example.com', displayName: 'Juan' });
+
+    await fixture.componentInstance.submit();
+    fixture.detectChanges();
+
+    httpMock.expectNone(() => true);
+    expect(fixture.nativeElement.textContent).toContain('Ingresa una contraseña inicial.');
   });
 });

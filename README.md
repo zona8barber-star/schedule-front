@@ -177,8 +177,8 @@ npm run test
 
 2. Crear y administrar staff:
 
-- En `/admin/staff/new`, crea un staff con `initialPassword` y datos minimos.
-- Edita el staff y valida guardado.
+- En `/admin/staff`, crea un staff con «+ Nuevo profesional» (`/admin/staff/new` abre esa misma ventana); al guardar se abre su edicion en «Servicios».
+- Edita cada pestana (`?tab=datos|foto|servicios|horario`) y valida que guarda por separado y avisa si hay cambios sin guardar.
 - Activa/desactiva desde el listado para comprobar endpoint de estado.
 
 3. Subir media:

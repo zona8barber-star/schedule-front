@@ -1,9 +1,11 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 
 import { authGuard } from './core/guards/auth.guard';
 import { guestGuard } from './core/guards/guest.guard';
 import { permissionGuard } from './core/guards/permission.guard';
 import { roleGuard } from './core/guards/role.guard';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 import { BILLS_ACCESS_PERMISSIONS, PERMISSION_CODES, ROLE_NAMES } from './core/models/auth.models';
 import { brandTitleResolver } from './core/services/public-branding.store';
 import { customerClaimsQueryGuard } from './features/admin/customer-claims/customer-claims-query.guard';
@@ -28,11 +30,6 @@ const loadAdminStaffFormPage = () =>
   import('./features/admin/staff/pages/admin-staff-form-page/admin-staff-form-page.component').then(
     (module) => module.AdminStaffFormPageComponent,
   );
-
-const loadAdminStaffAvailabilityPage = () =>
-  import(
-    './features/admin/staff/pages/admin-staff-availability-page/admin-staff-availability-page.component'
-  ).then((module) => module.AdminStaffAvailabilityPageComponent);
 
 const loadOwnCustomerProfilePage = () =>
   import(
@@ -784,18 +781,17 @@ export const routes: Routes = [
     },
     title: 'Reportes',
   },
+  // ADR-0023: professionals are created only in the list's modal, and availability is a tab of the edition.
   {
     path: 'admin/staff/new',
-    canActivate: [authGuard, roleGuard],
-    loadComponent: loadAdminStaffFormPage,
-    data: {
-      roles: [ROLE_NAMES.admin],
-    },
-    title: 'Crear profesional',
+    redirectTo: '/admin/staff?crear=1',
   },
   {
     path: 'admin/staff/:staffId/edit',
     canActivate: [authGuard, roleGuard],
+    canDeactivate: [unsavedChangesGuard],
+    // Changing ?tab= also goes through canDeactivate.
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
     loadComponent: loadAdminStaffFormPage,
     data: {
       roles: [ROLE_NAMES.admin],
@@ -804,12 +800,8 @@ export const routes: Routes = [
   },
   {
     path: 'admin/staff/:staffId/availability',
-    canActivate: [authGuard, roleGuard],
-    loadComponent: loadAdminStaffAvailabilityPage,
-    data: {
-      roles: [ROLE_NAMES.admin],
-    },
-    title: 'Disponibilidad del profesional',
+    redirectTo: ({ params }) =>
+      inject(Router).createUrlTree(['/admin/staff', params['staffId'], 'edit'], { queryParams: { tab: 'horario' } }),
   },
   {
     path: 'admin/media',

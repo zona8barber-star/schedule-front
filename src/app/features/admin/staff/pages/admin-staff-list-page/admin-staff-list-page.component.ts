@@ -1,5 +1,6 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { firstValueFrom } from 'rxjs';
 
@@ -25,13 +26,14 @@ export class AdminStaffListPageComponent implements OnInit {
   private readonly confirmModal = inject(ConfirmModalService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly isLoading = signal(true);
   readonly errorMessage = signal<string | null>(null);
   readonly staffMembers = signal<StaffListItem[]>([]);
 
   readonly isModalOpen = signal(false);
-  readonly editingStaffId = signal<string | null>(null);
   readonly togglingStaffId = signal<string | null>(null);
 
   readonly isActivating = signal(false);
@@ -41,35 +43,34 @@ export class AdminStaffListPageComponent implements OnInit {
 
   ngOnInit(): void {
     void this.loadStaff();
+    // ADR-0023: /admin/staff/new arrives here as ?crear=1.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      if (params.has('crear')) {
+        this.openCreate();
+      }
+    });
   }
 
   openCreate(): void {
-    this.editingStaffId.set(null);
-    this.isModalOpen.set(true);
-  }
-
-  openEdit(staffId: string): void {
-    this.editingStaffId.set(staffId);
     this.isModalOpen.set(true);
   }
 
   closeModal(): void {
     this.isModalOpen.set(false);
-    this.editingStaffId.set(null);
+    if (this.route.snapshot.queryParamMap.has('crear')) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { crear: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    }
   }
 
-  onSaved(result: StaffResponse): void {
-    const existing = this.staffMembers().find((m) => m.staffProfileId === result.staffProfileId);
-
-    if (existing) {
-      this.staffMembers.update((list) =>
-        list.map((m) => (m.staffProfileId === result.staffProfileId ? result : m)),
-      );
-    } else {
-      this.staffMembers.update((list) => [...list, result]);
-    }
-
-    this.closeModal();
+  /** ADR-0023 T1: without services nobody can book with the new professional, so that is the next step. */
+  onCreated(created: StaffResponse): void {
+    this.isModalOpen.set(false);
+    void this.router.navigate(['/admin/staff', created.staffProfileId, 'edit'], { queryParams: { tab: 'servicios' } });
   }
 
   /**

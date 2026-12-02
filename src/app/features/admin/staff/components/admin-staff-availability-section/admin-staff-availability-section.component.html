@@ -1,24 +1,10 @@
 <section class="avail-page">
-  <div class="avail-page__header">
-    <a class="avail-page__back" [routerLink]="['/admin/staff', staffId, 'edit']">Volver al perfil</a>
-    <p class="avail-page__eyebrow">Gestión</p>
-    <h1>Disponibilidad{{ staffName() ? ' de ' + staffName() : '' }}</h1>
-    <p class="avail-page__subtitle">Configura los horarios semanales y los ausentismos de este profesional.</p>
-  </div>
-
   <app-api-feedback severity="error" [message]="pageErrorMessage()" />
 
   @if (isLoading()) {
     <app-page-state kind="loading" message="Cargando disponibilidad..." />
-  } @else if (notFound()) {
-    <app-not-found-state
-      title="No encontramos este profesional"
-      backLink="/admin/staff"
-      backLabel="Volver al listado de profesionales"
-    />
   } @else if (!summary()) {
     <app-page-state kind="empty" message="No se pudo cargar la disponibilidad de este profesional." />
-    <a class="avail-page__back" routerLink="/admin/staff">Volver al listado de profesionales</a>
   } @else {
     <div class="avail-page__stats">
       <div class="avail-page__stat">
@@ -40,6 +26,8 @@
         class="avail-page__tab"
         role="tab"
         type="button"
+        data-testid="schedule-week"
+        [attr.aria-selected]="activeTab() === 'availability'"
         [class.avail-page__tab--active]="activeTab() === 'availability'"
         (click)="activeTab.set('availability')"
       >
@@ -49,6 +37,8 @@
         class="avail-page__tab"
         role="tab"
         type="button"
+        data-testid="schedule-absences"
+        [attr.aria-selected]="activeTab() === 'absences'"
         [class.avail-page__tab--active]="activeTab() === 'absences'"
         (click)="activeTab.set('absences')"
       >
@@ -155,6 +145,7 @@
             <button
               class="avail-page__submit"
               type="submit"
+              data-testid="save-schedule"
               [disabled]="isRulesBusy() || hasRulesErrors()"
             >
               {{ rulesSubmitLabel() }}
@@ -174,6 +165,7 @@
           <button
             class="avail-page__submit"
             type="button"
+            data-testid="new-absence"
             [disabled]="isAbsenceBusy()"
             (click)="openAbsenceModal()"
           >
